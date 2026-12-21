@@ -2,13 +2,55 @@
 
 ## Unreleased
 
-- White Balance presets (issue #101): voice cleanup no longer hides Incandescent and the four Fluor. presets. Builds up to 3.11 changed five White Balance option rows (0x7d0..0x7d4) that had been taken for screen-reader menu controls; Sony's own label IDs identify them as White Balance presets. The voice patch now leaves them unchanged and restores their original flags on bodies that carry the 3.11 change (rebuild the local firmware, run voice-disable or factory recovery). Deleting voice audio requires only the four loaded speech-code guards, and the completion message no longer claims greyed controls. Offline and Zig-native tests only; the restored menu has not been checked on a camera.
+- Public 3.20 builds with 6, 12 or 18 custom slots now carry the photo's short look ID into playback without the pre-capture controller. Preserve stock display for native looks and photos without a saved ID.
+- Honor the slot count throughout offline look compilation and icon replacement. Return the icon flag before losing it to cleanup. Keep required Zig library sources in packaged builds.
 
-- Desktop startup (issue #94): a stale or malformed saved look job (for example a job status with `result: null`, a non-object record, or missing slot lists) no longer stops the main window from opening. The look page shows the old record as unfinished or unreadable and never retries it automatically. A malformed journal is not treated as proof that writing never began. An unreadable `desktop.json` is renamed `desktop.invalid-*.json` and kept. If the window still cannot be built, a dialog shows the reason and the path of `startup-error.log` instead of exiting silently. Offline GUI tests only; no camera access.
+- The camera API retains its in-memory undo records. WBI reports handle short writes and interruptions, and portrait resource updates report close errors before the final remount.
+- Honor the configured slot count when updating icons. Detect pending SSH jobs under current and legacy settings keys and bound the Wi-Fi listener retry timeout.
 
-- First trust install/restore (issue #95): inert project worker, request and report files left in `/tmp/jiritsu` by an interrupted look, probe or recovery job (for example `a7c2.probe.result` beside `lut-runtime-staged.so`) no longer stop every trust attempt at READING with `Existing temporary state needs recovery`. The trust session now runs the same pre-operation cleanup as fresh look jobs before its runtime probe: every file is saved under the job's `evidence/` and byte-checked, nothing is replayed, and an active `libJit.so` or `/etc/ld.so.preload` still stops without cleanup. The trust worker's own `a7c2.trust.*` files are not touched and keep their existing transaction checks. Offline tests only; not yet confirmed on the reporters' cameras.
+- The on-camera installer restores attempted windows in reverse order after a failed write, including a partially written window. It verifies the full original state after rollback.
 
-- In the install guide's firmware step, turning on custom looks (自选外观) or a custom sound no longer makes the pre-flash notice and the build button overlap the features card or the navigation buttons. The guide now re-fits its borrowed page section when it changes height or the window width changes, and the Generate firmware page keeps its own layout. Covered by `dev/desktop/test_install_guide_layout.py`. Layout only: no camera behavior changed and there is no physical test.
+- The camera's Wi-Fi SSH daemon keeps the current listener when interface enumeration fails and retries with bounded backoff. A successful query that confirms address loss still stops the listener.
+
+- The USB camera API now writes and syncs its exit receipt before publishing the filename the desktop polls. An interrupted receipt stays staged for review.
+
+- Fix firmware builds that failed at the final publishing step when a portrait or menu-icon resource was added, because a local variable replaced the selected output folder. `dev/firmware/build.py` also finds its bundled modules again when the default looks are selected.
+
+## 3.20 release preparation (2026-12-11)
+
+- Add a required user-entered photo ID to the look generator and include stable IDs in the six bundled looks and their catalog.
+- Refresh the six distribution presets from Michael's current C2 resource files, retaining their established names and IDs.
+- Add the reviewed optional histogram-plus-level layout with factory recovery coverage, disabled by default.
+- Re-fit borrowed firmware options in the install guide when look and sound panels expand, including expanded-slot controls.
+- Keep look and sound rollback snapshots in process RAM, retain compact task state, and remove completed legacy undo files before new saves.
+- Reduce boot initialization and API flush overhead, retain existing slot IDs and cross-volume handling, and publish firmware from a private build stage.
+- Adopt reviewed firmware input bounds and transaction fixes while retaining expanded slots, photo IDs and existing rebuild compatibility.
+- Handle the reported 1492 session stamp and retry temporarily blocked core task saves.
+- Archive inert probe leftovers before trust queries while retaining the original trust transaction files.
+- Handle malformed saved tasks during startup and retain unfinished SSH work for reconciliation.
+- Restore the five White Balance presets hidden by accessibility cleanup. The existing speech guards control accessibility audio.
+- Fix historical null LOOK records at startup, expanding look-list scrolling and the remembered browse directory. Handle cross-volume output moves and disappearing macOS metadata files.
+- Preserve partial API batches and unknown write outcomes. Report native undo-creation errno and whether target writes started. Archive existing temporary installation files before the first probe.
+- Add independent portrait-display enable/disable actions. Initialize FL2/FL3 Fade to one on first enable, preserving existing adjustments and differing saved values.
+- FL2/FL3-only builds omit the optional camera API and log hook. Builds with custom looks or sound include their required API. SSH log dispatch runs in the background with redirected output. These fixes have local regression coverage, with release packaging and physical acceptance pending.
+
+- Add the additional LUT-slot selector with twelve slots selected by default and an eighteen-slot choice. The disabled selector uses six slots. Extend the ordinary 2.01 composition path and generate its matching camera API.
+- Use the installed API's advertised slots in the USB and Wi-Fi write page. Each API build carries its own slot count, resource identifiers and fixed-bank length.
+- Keep pre-capture activation exclusive to existing 4.x group outputs. Public 3.x output removes the optional AP modules and controller entry points. The desktop exposes the LUT selector.
+- Exclude development smoke scripts and third-party test data from the formal desktop package. Physical acceptance of the new ordinary-source variants remains pending.
+- Fix a likely boot failure in 12-slot (the desktop default) and 18-slot firmware. Since the boot-latency change of December 7, the CP start-up copier clears the rest of the last page after each copy, but extra slots extended only the copy length. Every start then erased 245 bytes of helper code and the end of the look data. The clear now moves with the copy, and a build whose copier would erase its own code or data is refused. 6-slot output is unchanged. Do not flash 12- or 18-slot firmware built between that change and this fix; rebuild it from official 2.01.
+- Let 12/18-slot builds finish: the firmware may grow by its extended regional defaults, while every other build must keep the original length. Recording the portrait baseline no longer replaces the chosen output folder. Evidence is offline emulation and package readback; a physical start is not confirmed.
+
+## Local development · Eighteen custom slots on existing 4.11 (2026-12-07)
+
+- Extend existing 4.11 builds to eighteen custom slots with capture-time IDs and unframed photo-derived playback text. Preserve Sony factory ST/FL behavior, pre-capture and its startup copies. The official 2.01 six-slot entry stays outside this change.
+- Verify final AP producer and CP selector boundaries alongside the existing color, Frame and settings/MR checks. The Windows candidate passes packaged-worker checks; prepare Mac slot 1/18 acceptance with 4.11 header and pre-capture assertions. Native Mac execution and deployment remain pending.
+- Permit the existing forty native build sources in the desktop checkout so Mac CI can stage them without an adjacent pre-capture repository. Add an isolated-source check and join actual CP metadata output to photo-copy MPR/AP parsing and the packaged Lightroom worker.
+
+## Local development · Captured look IDs in Lightroom (2026-12-07)
+
+- Match imported RAW photos by their captured B020 short ID and registered DCP; retain dated-slot matching for photos without an ID. Preserve Sony factory styles, numeric ID leading zeroes and other development edits.
+- Successful desktop USB/Wi-Fi saves associate a supplied ID and companion DCP from the transmitted document. Add `raw_import.py bind --id`; use the plugin's registry for manual associations. Host-profile failures do not retry a completed camera write.
 
 ## 3.11
 

@@ -32,8 +32,10 @@ def candidate(tmp_path_factory):
     return build,plans,before+[ap],after+[bytes(target)]
 
 
-def execute(candidate,mode,contents=None,*,short=0,fail_window=None,fail_ro=False,shared=False):
+def execute(candidate,mode,contents=None,*,short=0,fail_window=None,fail_ro=False,shared=False,
+            drift=None,rw_readback_fails=False,close_fault=None):
     build,plans,before,after=candidate
+    paths=build.get('paths',portraitworker.PATHS)
     cpu=Uc(UC_ARCH_ARM64,UC_MODE_ARM);cpu.mem_map(0x10000000,0x400000)
     with Path(build['path']).open('rb') as f:
         elf=ELFFile(f)
@@ -45,16 +47,16 @@ def execute(candidate,mode,contents=None,*,short=0,fail_window=None,fail_ro=Fals
         entry=next(t.entry.d_val for t in elf.get_section_by_name('.dynamic').iter_tags() if t.entry.d_tag=='DT_INIT')
     cpu.mem_map(0x60000000,0x100000);cpu.mem_map(0x70000000,0x1000)
     cpu.reg_write(UC_ARM64_REG_SP,0x600f0000);cpu.reg_write(UC_ARM64_REG_X30,0x70000000)
-    files={path:bytearray(data) for path,data in zip(portraitworker.PATHS,contents or before)}
+    files={path:bytearray(data) for path,data in zip(paths,contents or before)}
     maps=(f'{BASE:x}-{BASE+0x51a7000:x} r-xp 00000000 00:01 12 /usr/lib/appFw.so\n'+
           f'{BASE+0x51b7000:x}-{BASE+0x9900000:x} rw-p 051a7000 00:01 12 /usr/lib/appFw.so\n')
-    for index,path in enumerate(portraitworker.PATHS[:2]):
+    for index,path in enumerate(paths[:-1]):
         address=0x30000000+index*0x10000;cpu.mem_map(address,0x10000);cpu.mem_write(address,bytes(files[path]))
         maps+=f'{address:x}-{address+0x10000:x} r--'+('s' if shared else 'p')+f' 00000000 00:01 {20+index} {path}\n'
     files.update({'/proc/self/maps':bytearray(maps.encode()),'/proc/self/cmdline':bytearray(b'/usr/bin/app\0'),
                   '/tmp/jiritsu/libJit.so':bytearray(b'worker'),
                   '/tmp/jiritsu/portrait.request':bytearray(struct.pack('<8sII',portraitworker.MAGIC,mode,0))})
-    handles={};state={'ro':True,'fault_bytes':0};audit=[]
+    next_fd=10;handles={};state={'ro':True,'fault_bytes':0};audit=[]
 
     def text(address):
         out=bytearray()
@@ -67,20 +69,34 @@ def execute(candidate,mode,contents=None,*,short=0,fail_window=None,fail_ro=Fals
 
     def memory_read(address,size):
         if address==BASE+0x5bc35b0:return struct.pack('<I',16)
-        if BASE<=address<BASE+0x51a7000:return bytes(before[2][address-BASE:address-BASE+size])
+        if BASE<=address<BASE+0x51a7000:return bytes(before[-1][address-BASE:address-BASE+size])
         return bytes(cpu.mem_read(address,size))
 
     def syscall(uc,number,user):
+        nonlocal next_fd
         no=uc.reg_read(UC_ARM64_REG_X8);a=[uc.reg_read(reg) for reg in REGS];ret=0
         if no in (172,175):ret=47 if no==172 else 0
         elif no==56:
             path=text(a[1]);flags=a[2]
-            if flags==0x241:files[path]=bytearray()
+            if path=='/tmp/jiritsu/portrait.result':
+                assert flags==0x88241
+                files[path]=bytearray()
             elif path not in files and path not in ('/proc/mounts','/proc/self/mem'):ret=-2
-            if not ret:ret=10+len(handles);handles[ret]=[path,0,flags]
+            if not ret:
+                ret=next_fd;next_fd+=1;handles[ret]=[path,0,flags]
+                if flags==0x88002 and path==portraitworker.PATHS[-1]:
+                    if drift=='truncated':
+                        del files[path][-1:]
+                    elif drift=='window':
+                        files[path][32]=255
+                if flags==0x88002 and drift=='tail' and path==portraitworker.PATHS[1]:
+                    files[path][-1]^=1
         elif no==35:
             path=text(a[1]);assert path=='/tmp/jiritsu/libJit.so';files.pop(path,None)
-        elif no==57:pass
+        elif no==57:
+            path,_,flags=handles.pop(a[0])
+            if close_fault and (path,flags)==close_fault[:2]:
+                ret=close_fault[2]
         elif no in (63,67):
             path,position,flags=handles[a[0]];offset=a[3] if no==67 else position
             amount=min(a[2],short) if short else a[2]
@@ -94,9 +110,9 @@ def execute(candidate,mode,contents=None,*,short=0,fail_window=None,fail_ro=Fals
             if path=='/proc/self/mem':
                 assert data==memory_read(offset,len(data));audit.append(('freeze',offset,len(data)))
             else:
-                if path in portraitworker.PATHS:
+                if path in paths:
                     assert not state['ro'];assert flags&2
-                    if fail_window and path==portraitworker.PATHS[fail_window[0]] and fail_window[1]<=offset<fail_window[1]+fail_window[2]+4096:
+                    if fail_window and path==paths[fail_window[0]] and fail_window[1]<=offset<fail_window[1]+fail_window[2]+4096:
                         remaining=fail_window[2]-state['fault_bytes']
                         if remaining<=0:ret=-5
                         else:data=data[:remaining];state['fault_bytes']+=len(data)
@@ -107,17 +123,18 @@ def execute(candidate,mode,contents=None,*,short=0,fail_window=None,fail_ro=Fals
             if ret!=-5:ret=len(data)
             if no==64:handles[a[0]][1]+=max(ret,0)
         elif no==80:
-            path=handles[a[0]][0];size=len(files[path])
-            uc.mem_write(a[1],struct.pack('<QQIIIIQQqIIQ7Q',99,12,0o100644,1,0,0,0,0,size,4096,0,2048,*([0]*7)))
+            path,_,flags=handles[a[0]];size=len(files[path])
+            inode = 99 if drift=='inode' and flags==0x88002 and path==portraitworker.PATHS[-1] else 12
+            uc.mem_write(a[1],struct.pack('<QQIIIIQQqIIQ7Q',99,inode,0o100644,1,0,0,0,0,size,4096,0,2048,*([0]*7)))
         elif no==40:
             assert text(a[1])=='/usr' and a[3] in (0xc30,0xc31)
             ro=bool(a[3]&1);audit.append(('mount',ro))
             if ro and fail_ro:ret=-16
-            else:state['ro']=ro
+            elif ro or not rw_readback_fails:state['ro']=ro
         elif no==82:pass
         elif no==46:
             path=handles[a[0]][0];assert mode in (2,3) and not state['ro']
-            assert files[portraitworker.PATHS[2]]==before[2]
+            assert files[paths[-1]]==before[-1]
             del files[path][a[1]:];audit.append(('truncate',path,a[1]))
         else:raise AssertionError('Unexpected syscall '+str(no))
         uc.reg_write(UC_ARM64_REG_X0,ret&((1<<64)-1))
@@ -125,7 +142,7 @@ def execute(candidate,mode,contents=None,*,short=0,fail_window=None,fail_ro=Fals
     cpu.hook_add(UC_HOOK_INTR,syscall);cpu.emu_start(0x10000000+entry,0x70000000,count=12000000)
     assert cpu.reg_read(UC_ARM64_REG_PC)==0x70000000
     raw=bytes(files['/tmp/jiritsu/portrait.result'])
-    return raw,[bytes(files[path]) for path in portraitworker.PATHS],audit,state
+    return raw,[bytes(files[path]) for path in paths],audit,state
 
 
 def test_apply_repeat_restore_and_short_io(candidate):
@@ -149,6 +166,28 @@ def test_mode_zero_never_changes_files_mounts_or_process_memory(candidate):
     assert not audit
 
 
+def test_four_image_banks_and_AP_keep_the_same_transaction_contract(candidate,tmp_path):
+    plans=candidate[1]*2
+    before=candidate[2][:-1]*2+[candidate[2][-1]]
+    after=candidate[3][:-1]*2+[candidate[3][-1]]
+    paths=tuple(f'/usr/share/app/image_{group:02d}_{orientation}_IPSX.uxc'
+                for orientation in ('32','23')for group in (0,1))+('/usr/lib/appFw.so',)
+    windows=[dict(offset=32,before_hex=bytes(4).hex(),after_hex=b'NEW!'.hex())]
+    build=portraitworker.build(plans,before[-1],tmp_path,ap_windows=windows,paths=paths)
+    five=(build,plans,before,after)
+    raw,files,_,state=execute(five,1,short=7)
+    assert portraitworker.decode(raw,1,files=5)['completed']==5
+    assert files==after and state['ro']
+    raw,again,_,_=execute(five,1,files)
+    assert portraitworker.decode(raw,1,files=5)['bytes_written']==0 and again==files
+    raw,restored,_,state=execute(five,2,files,short=7)
+    expected=[old+new[len(old):]for old,new in zip(before[:-1],after[:-1])]+[before[-1]]
+    assert portraitworker.decode(raw,2,files=5)['completed']==5
+    assert restored==expected and state['ro']
+    raw,clean,_,_=execute(five,3,restored)
+    assert portraitworker.decode(raw,3,files=5)['completed']==5 and clean==before
+
+
 def test_interrupted_metadata_write_resumes_from_exact_current_bytes(candidate):
     offset=candidate[1][0]['windows'][1]['offset']
     raw,partial,_,state=execute(candidate,1,fail_window=(0,offset,3))
@@ -169,12 +208,59 @@ def test_conflict_and_shared_mapping_stop_before_file_writes(candidate):
     report,files,audit,_=execute(candidate,1,shared=True)
     with pytest.raises(ValueError):portraitworker.decode(report,1)
     assert files==candidate[2] and not any(row[0]=='write' for row in audit)
+    assert not any(row[0]=='mount' for row in audit)
+
+
+@pytest.mark.parametrize('drift', ['inode', 'truncated', 'window'])
+def test_writable_reopen_validates_every_file_before_writing(candidate,drift):
+    report,files,audit,state=execute(candidate,1,drift=drift)
+    with pytest.raises(ValueError,match='操作停止'):
+        portraitworker.decode(report,1)
+    assert files[:2]==candidate[2][:2]
+    assert state['ro'] and audit[-1]==('mount',True)
+    assert not any(row[0] in ('write','truncate') for row in audit)
+
+
+def test_rw_readback_failure_still_attempts_ro_restore(candidate):
+    report,files,audit,state=execute(candidate,1,rw_readback_fails=True)
+    with pytest.raises(ValueError,match='操作停止'):
+        portraitworker.decode(report,1)
+    assert files==candidate[2] and state['ro']
+    assert [row for row in audit if row[0]=='mount']==[('mount',False),('mount',True)]
+
+
+def test_restore_rechecks_appended_tail_after_reopen(candidate):
+    report,files,audit,state=execute(candidate,2,candidate[3],drift='tail')
+    with pytest.raises(ValueError,match='操作停止'):
+        portraitworker.decode(report,2)
+    assert files[0]==candidate[3][0] and files[2]==candidate[3][2]
+    assert files[1][:-1]==candidate[3][1][:-1] and files[1][-1]!=candidate[3][1][-1]
+    assert state['ro'] and not any(row[0] in ('write','truncate') for row in audit)
 
 
 def test_only_completed_readonly_busy_is_a_reload_result(candidate):
     raw,files,_,_=execute(candidate,1,fail_ro=True)
     result=portraitworker.decode(raw,1)
     assert result['readonly_deferred_busy'] and files==candidate[3]
+
+
+@pytest.mark.parametrize('error,fail_ro', [(-5, False), (-16, True)])
+def test_writable_close_failure_stops_even_if_mount_is_busy(candidate,error,fail_ro):
+    fault=(portraitworker.PATHS[0],0x88002,error)
+    raw,files,audit,state=execute(candidate,1,close_fault=fault,fail_ro=fail_ro)
+    with pytest.raises(ValueError,match=f'文件 0，步骤 4，窗口 0，错误 {error}'):
+        portraitworker.decode(raw,1)
+    assert files==candidate[3] and audit[-1]==('mount',True)
+    assert state['ro']==(not fail_ro)
+
+
+def test_preflight_handle_close_failure_stops_before_writes(candidate):
+    fault=(portraitworker.PATHS[0],0x88000,-5)
+    raw,files,audit,state=execute(candidate,1,close_fault=fault)
+    with pytest.raises(ValueError,match='文件 0，步骤 3，窗口 0，错误 -5'):
+        portraitworker.decode(raw,1)
+    assert files==candidate[2] and audit[-1]==('mount',True) and state['ro']
+    assert not any(row[0] in ('write','truncate') for row in audit)
 
 
 def test_tail_cleanup_requires_original_disk_and_loaded_references(candidate):

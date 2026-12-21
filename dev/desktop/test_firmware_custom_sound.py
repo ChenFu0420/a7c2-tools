@@ -11,6 +11,23 @@ import native_codec,targeted_sound
 
 
 class FirmwareCustomSound(unittest.TestCase):
+    def test_sound_loader_rebuild_is_idempotent_and_upgrades_known_older_buffer_sharing(self):
+        import boot_sound
+        raw=bytearray(boot_sound.PATH+len(boot_sound.OLD_PATH)+8)
+        for at,old,new in boot_sound.expected_windows()+list(targeted_sound.EXTRA):raw[at:at+len(old)]=old
+        raw[-8:]=b'KEEPDATA'
+        stock=bytes(raw)
+        upgraded,edits=targeted_sound.loader_plan(stock)
+        self.assertTrue(edits);self.assertEqual(upgraded[-8:],b'KEEPDATA')
+        again,edits=targeted_sound.loader_plan(upgraded)
+        self.assertEqual(again,upgraded);self.assertEqual(edits,[])
+        previous=bytearray(upgraded)
+        previous[targeted_sound.SHARE_HELPER:targeted_sound.SHARE_HELPER+len(targeted_sound.SHARE_PREVIOUS)]=targeted_sound.SHARE_PREVIOUS
+        repaired,edits=targeted_sound.loader_plan(bytes(previous))
+        self.assertEqual(repaired,upgraded)
+        self.assertEqual({at for at,old,new in edits},
+                         {targeted_sound.SHARE_HELPER,targeted_sound.SHARE_HELPER+64})
+
     def test_native_audio_resources_for_each_target(self):
         for target,kinds in [('electronic',[3]),('mechanical',[1,2,10,11,12,13,14,15]),('both',list(targeted_sound.KINDS))]:
             with self.subTest(target=target),tempfile.TemporaryDirectory()as directory:
@@ -41,7 +58,7 @@ class FirmwareCustomSound(unittest.TestCase):
     def test_source_in_output_is_preserved(self):
         with tempfile.TemporaryDirectory()as directory:
             root=Path(directory);source=root/'custom-sound/input.wav';source.parent.mkdir();source.write_bytes(b'input')
-            with self.assertRaisesRegex(ValueError,'来源文件'):firmwarelocal.prepare_output(root,inputs=(source,))
+            self.assertEqual(firmwarelocal.prepare_output(root,inputs=(source,)),root.resolve())
             self.assertEqual(source.read_bytes(),b'input')
 
 

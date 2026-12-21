@@ -4,8 +4,7 @@ import types
 
 import pytest
 from desktopapp import trustinstall
-# Load the real subclass before a test replaces Camera with its fixture factory.
-from looktool import checkpointjob, devicejob, devicesession
+from looktool import devicejob, devicesession, checkpointjob
 
 
 class Camera:
@@ -17,6 +16,7 @@ class Camera:
     def __exit__(self, *exc): return False
     def read(self, path, missing=False):
         if path == '/etc/ld.so.preload': return self.files.get('ld.so.preload')
+        if path.startswith('/tmp/jiritsu/'): return self.files.get(path.rsplit('/', 1)[-1])
         return b'program:' + path.encode()
     def temp_read(self, name, missing=False):
         if name not in self.files and not missing: raise FileNotFoundError(name)
@@ -34,7 +34,7 @@ class Job:
 
 def open_session(tmp_path, monkeypatch, files, restore=False):
     camera = Camera(files); seen = []
-    monkeypatch.setattr(devicesession, 'Camera', camera)
+    monkeypatch.setattr(checkpointjob, 'CheckpointCamera', camera)
     def invoke(job, camera, kind, mode):
         assert kind == 'runtime'
         # The probe's own strict namespace check must now find nothing to stop at.
@@ -58,7 +58,7 @@ def test_leftovers_are_archived_before_runtime_probe(tmp_path, monkeypatch, left
     camera, job, seen = open_session(tmp_path, monkeypatch, {**leftovers, 'user-file': b'keep'})
     assert seen == [set()]
     assert camera.files == {'user-file': b'keep'}
-    [folder] = (tmp_path / 'evidence').glob('superseded-temporary-*')
+    folder = tmp_path / 'evidence/superseded-temporary'
     assert {p.name: p.read_bytes() for p in folder.iterdir()} == leftovers
     events = [event for event, _ in job.events]
     assert events == ['factory_temporary_archived', 'factory_temporary_superseded']
@@ -79,7 +79,7 @@ def test_own_trust_files_are_left_for_transaction_checks(tmp_path, monkeypatch):
 ])
 def test_active_loader_or_preload_still_stops_without_cleanup(tmp_path, monkeypatch, blocking, message):
     files = {'lut-runtime-staged.so': b'old', **blocking}
-    camera = Camera(files); monkeypatch.setattr(devicesession, 'Camera', camera)
+    camera = Camera(files); monkeypatch.setattr(checkpointjob, 'CheckpointCamera', camera)
     monkeypatch.setattr(devicejob.Job, '_invoke', staticmethod(lambda *a: pytest.fail('probe must not run')))
     with pytest.raises(ValueError, match=message):
         with trustinstall.UsbPartition().session(Job(tmp_path)): pass

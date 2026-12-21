@@ -43,6 +43,7 @@ def test_choose_looks_and_custom_sound_in_the_guide_never_overlap(tmp_path, monk
             view.install_guide.go(1)  # The firmware step follows the driver step on Windows.
         settle(app)
         assert problems(view) == []
+        view.local_slot_count.setCurrentIndex(view.local_slot_count.findData(18))
         view.local_custom_looks.setChecked(True)
         view.firmware_look_editor.add_row()
         view.firmware_look_editor.add_row()
