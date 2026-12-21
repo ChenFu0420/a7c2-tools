@@ -52,6 +52,7 @@ static int replace_ordered(int fd, const struct edit *rows, unsigned count) {
     return 0;
 }
 
+enum { LOOK_SLOT_COUNT = 6 };
 #include "look_icons.h"
 
 int main(int argc, char **argv) {

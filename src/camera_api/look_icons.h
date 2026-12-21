@@ -1,7 +1,4 @@
 /* Existing C2 records only. The wire carries artwork, never device offsets. */
-#ifndef LOOK_SLOT_COUNT
-#define LOOK_SLOT_COUNT 6
-#endif
 #define I_PACKET_MAX 4253U
 #define I_MASK_BYTES 846U
 #if API_MENU_ICONS

@@ -232,6 +232,7 @@ static int replace_bytes(int fd, off_t at, const void *data, size_t size) {
 #include "look_undo.h"
 #include "full_look.h"
 #include "fixed_look.h"
+enum { LOOK_SLOT_COUNT = 6 };
 #include "look_icons.h"
 #include "look_readback.h"
 
