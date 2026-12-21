@@ -405,7 +405,7 @@ def build(args,job):
             if not name.endswith('.bin'):continue
             from looktool import voicelock,verticalpersist
             changed=patch_defaults(raw,wanted,source_records,scalar_fields=(voicelock.SETTING,voicelock.TRIGGER,verticalpersist.SETTING))
-            if composition.get('look_identity'):
+            if composition.get('look_identity') and composition['look_identity']['slots']>6:
                 changed,settings=lookidentity.extend_defaults(changed,composition['look_identity']['slots'])
                 if settings['mapping']!=composition['look_identity']['defaults']['mapping']:
                     raise ValueError('地区默认模板的新增外观设置映射不一致：'+name)

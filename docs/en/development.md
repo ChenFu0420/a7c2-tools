@@ -1,5 +1,13 @@
 # Development guide
 
+## 3.20 · Photo labels and extended slot writes
+
+For stock 2.01 input, bind the style from the photo's frame header to the fixed color image loaded at startup. Its ID is one to four uppercase letters or digits. The JPEG and RAW writers use the same captured style. A pending edit affects the next cold load. Keep this path exclusive to the cold-load profile. A future runtime bank replacement would need immutable per-frame ID storage. The existing resident profile keeps its own per-frame binding.
+
+Reuse the MPR reader and the fourteen playback layouts. Use the file's metadata when displaying an older photo. Never infer its look from the current menu slot. Six-slot builds need the readers too, while only larger banks need wider regional defaults.
+
+Run the public photo identity, native slot matrix and offline compiler tests under dev/desktop. The optional verify_photo_labels.py accepts one or more composed look-identity directories. It executes CPU instructions against offline data and simulates the tag and text interfaces. Physical startup, photo capture and screen rendering require separate verification.
+
 ## Reviewed maintenance fixes (2026-12-10)
 
 The screen-reader cleanup restores the five incandescent/fluorescent White Balance preset rows. Desktop startup accepts historical job records, and first-trust cleanup permits its own temporary files while checking other active transactions. Session telemetry handling includes the observed `02cf1492` zero-to-nonzero stamp.

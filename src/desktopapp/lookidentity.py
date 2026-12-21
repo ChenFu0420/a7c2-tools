@@ -6,8 +6,8 @@ from .paths import ROOT
 
 
 def source_directory():
-    for path in [ROOT.parent/'precapture/dev/precapture',ROOT/'desktop-assets/native-looks']:
-        if (path/'build_cp_frame_identity.py').is_file():return path
+    for path in [ROOT/'desktop-assets/native-looks',ROOT.parent/'precapture/dev/precapture']:
+        if (path/'build_cp_look_identity.py').is_file():return path
     raise ValueError('未找到原生外观构建源')
 
 
@@ -80,9 +80,13 @@ def prepare(current,output,*,slots=7,zig=None,documents=None):
     mpr_reader=importlib.import_module('build_mpr_look_identity').build
     ap_display=importlib.import_module('build_ap_playback_identity').build
     documents=documents or {}
+    if not current.get('libmpr.so'):raise ValueError('照片回放需要原厂 libmpr.so')
     cp_source=current['cpapp-b.bin'];bank=fixedbank.parse(fixedbank.extract_cp(cp_source))
     playback=importlib.import_module('build_ap_playback_identity')
-    if slots==bank['count'] and (slots>=7 or playback.FONT_MARKER in current['appFw.so']):
+    has_playback=b'A7LookPhotoID\0' in current['appFw.so']
+    if bank['count']>6 and not has_playback:
+        raise ValueError('旧扩槽固件没有照片短名称，请使用官方 2.01 重新生成')
+    if slots==bank['count'] and has_playback:
         return retain(current,out,documents,zig)
     previous_slots=bank['count'];upgrading=previous_slots>6
     if previous_slots>slots:raise ValueError('当前入口保留已有自定义槽，不缩减槽数')
@@ -108,7 +112,10 @@ def prepare(current,output,*,slots=7,zig=None,documents=None):
         cp=cp_source
         copies=[row for row in fixedbank.startup_copies(cp)if row['destination']==0x2700000]
         if len(copies)!=1:raise ValueError('固定外观程序的原生复制范围不一致')
-        writer=dict(code_bytes=copies[0]['bytes'],native_photo_writers_retained=True,camera_io=False)
+        if has_playback:
+            writer=dict(code_bytes=copies[0]['bytes'],existing_text_writers_retained=True,camera_io=False)
+        else:
+            cp,writer=cp_writer(cp,copies[0]['bytes'])
     entries=list(bank['entries']);identities=list(bank['ids'])
     if slots>6:
         basis=photoformat.PhotoBank.unpack(bank['basis'])
@@ -131,7 +138,7 @@ def prepare(current,output,*,slots=7,zig=None,documents=None):
         if normalized[name_entry:name_entry+4]==retired:
             normalized[name_entry:name_entry+4]=fixedlookscode.NOP
         ap=bytes(normalized)
-    if upgrading or frame is None:
+    if upgrading or has_playback:
         display=dict(existing_playback_retained=True,camera_io=False)
         mpr=current['libmpr.so'];mpr_report=dict(existing_MPR_reader_retained=True,camera_io=False)
     else:

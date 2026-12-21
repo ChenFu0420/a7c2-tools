@@ -29,3 +29,19 @@ def test_isolated_checkout_has_all_native_look_build_sources(tmp_path):
     # In-place staging is what PyInstaller does on an isolated CI checkout.
     same = stage(checkout)
     assert len(same) == len(rows)
+
+
+def test_sibling_legacy_writer_cannot_shadow_the_packaged_photo_writer(tmp_path, monkeypatch):
+    from desktopapp import lookidentity
+    checkout = tmp_path / 'desktop'
+    bundled = checkout / 'desktop-assets/native-looks'
+    shutil.copytree(ROOT / 'desktop-assets/native-looks', bundled)
+    sibling = tmp_path / 'precapture/dev/precapture'
+    sibling.mkdir(parents=True)
+    for name in ('build_cp_look_identity.py', 'build_cp_frame_identity.py'):
+        (sibling / name).write_text('# earlier implementation', encoding='utf-8')
+    monkeypatch.setattr(lookidentity, 'ROOT', checkout)
+    assert lookidentity.source_directory() == bundled
+    out = tmp_path / 'staging'
+    stage(checkout, out)
+    assert (out / 'build_cp_look_identity.py').read_bytes() == (bundled / 'build_cp_look_identity.py').read_bytes()

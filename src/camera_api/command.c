@@ -402,7 +402,7 @@ int main(int argc,char **argv) {
 #ifdef CAMERA_API_TEST
     root=getenv("A7C2_TEST_ROOT");if(!root)return 2;
 #endif
-    int result=-1,undo_closed=0,mutation_started=0;
+    int result=-1,undo_closed=0,mutation_started=0,menu_icons_requested=0;
     int write_command=argc==4&&(!strcmp(argv[1],"look")||!strcmp(argv[1],"sound"));
 #if API_MENU_ICONS
     unsigned char small[I_PACKET_MAX],*data=small;
@@ -439,7 +439,7 @@ int main(int argc,char **argv) {
         const unsigned char *color=data;size_t color_size=size;
         int artwork=icon_unwrap(&color,&color_size);
         if(artwork<0)goto answer;
-        if(artwork){memmove(data,color,color_size);size=color_size;}
+        if(artwork){menu_icons_requested=1;memmove(data,color,color_size);size=color_size;}
         if(size==1328||size==3391){
 #if API_FIXED_BANK
             size-=4;memcpy(look_id,data+size,4);
@@ -570,7 +570,7 @@ answer:
         puts("}");
     }else if(argc!=2&&strcmp(argv[1],"readback")&&strcmp(argv[1],"undo")&&strcmp(argv[1],"result")){
         const char *restart=!strcmp(argv[1],"look")?",\"reload_required\":true,\"restart_method\":\"battery_removal\",\"live_reload\":false,\"runtime_verified\":false":"";
-        printf("{\"state\":\"pending_reload\",\"menu_icons\":%s%s}\n",icon_masks?"true":"false",restart);
+        printf("{\"state\":\"pending_reload\",\"menu_icons\":%s%s}\n",menu_icons_requested?"true":"false",restart);
     }
     return result?1:0;
 }

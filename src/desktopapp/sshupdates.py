@@ -162,16 +162,17 @@ def baseline(folder):
 def compile_look(folder,operations,output):
     from looktool import bundle
     from .lookbatch import options as batch_options
-    options=batch_options(operations,allow_menu_icons=True)
     folder,current,records,manifest=baseline(folder)
-    options,selected=bundle.documents(options,allow_menu_icons=True)
-    icons={row['slot']:row['document']['menu_icon'] for row in selected if row['document'].get('menu_icon') is not None}
-    colors=[dict(row,document={k:v for k,v in row['document'].items() if k!='menu_icon'}) for row in selected]
     from looktool import fixedbank,fixedbankcode,device_layout,resources
     fixed=fixedbankcode.present(current['cpapp-b.bin'])
+    identity=device_layout.structural(current['appFw.so'],current['cpapp-b.bin'])if fixed else None
+    custom_slots=len(identity['label_ids'])if fixed else 6
+    options=batch_options(operations,allow_menu_icons=True,custom_slots=custom_slots)
+    options,selected=bundle.documents(options,allow_menu_icons=True,custom_slots=custom_slots)
+    icons={row['slot']:row['document']['menu_icon'] for row in selected if row['document'].get('menu_icon') is not None}
+    colors=[dict(row,document={k:v for k,v in row['document'].items() if k!='menu_icon'}) for row in selected]
     if fixed:
         if options.get('reset_slots'):raise ValueError('恢复默认请重新生成固件')
-        identity=device_layout.structural(current['appFw.so'],current['cpapp-b.bin'])
         if any(not identity['mask']>>(row['slot']-1)&1 for row in colors):raise ValueError('所选槽不在当前固定外观范围内')
         target=dict(current);cp=current['cpapp-b.bin']
         image=fixedbank.update_documents(cp,fixedbank.extract_cp(cp),{r['slot']:r['document']for r in colors})
@@ -185,7 +186,7 @@ def compile_look(folder,operations,output):
     if icons:
         from .iconresources import replace,NAMES
         images={name:current['images/'+name] for name in NAMES if 'images/'+name in current}
-        target.update({'images/'+name:raw for name,raw in replace(images,icons).items()})
+        target.update({'images/'+name:raw for name,raw in replace(images,icons,custom_slots=custom_slots).items()})
     if target['appFw.so']!=current['appFw.so']:
         raise ValueError('所选外观需要更新基础固件；请先在电脑重新生成固件候选')
     result={}

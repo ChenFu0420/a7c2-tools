@@ -31,7 +31,8 @@ for package in ('numpy', 'scipy', 'PIL', 'tifffile', 'yaml', 'elftools', 'usb',
                 'paramiko','cryptography','bcrypt','nacl','torch','threadpoolctl'):
     d, b, h = collect_all(package,
         filter_submodules=lambda name: not name.startswith('torch.testing._internal') and not any(part in ('tests','test','SelfTest') or part.startswith('test_') for part in name.split('.')),
-        exclude_datas=['**/tests/**','**/test/**','**/SelfTest/**','**/test_*.py','**/testing/_internal/**'])
+        exclude_datas=[] if package == 'ziglang' else
+            ['**/tests/**','**/test/**','**/SelfTest/**','**/test_*.py','**/testing/_internal/**'])
     datas.extend(d)
     binaries.extend(b)
     hidden.extend(h)
@@ -89,8 +90,9 @@ a = Analysis([str(entry)], pathex=[],
                        'torch.testing._internal', 'torch.fx.passes.tests'])
 # PyInstaller's Torch hook collects source data independently of collect_all.
 a.datas = [row for row in a.datas
-           if not any(part in ('tests', 'test', 'SelfTest') or part.startswith('test_')
-                      for part in Path(row[0]).parts)
+           if (Path(row[0]).parts[0] == 'ziglang' or
+               not any(part in ('tests', 'test', 'SelfTest') or part.startswith('test_')
+                       for part in Path(row[0]).parts))
            and 'torch/testing/_internal/' not in row[0].replace('\\', '/')]
 # Torch production dtype, checkpoint and distributed modules import these helpers.
 torch_support = Path(find_spec('torch').origin).parent / 'testing/_internal'

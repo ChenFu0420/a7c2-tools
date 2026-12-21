@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Public 3.20 builds with 6, 12 or 18 custom slots now carry the photo's short look ID into playback without the pre-capture controller. Preserve stock display for native looks and photos without a saved ID.
+- Honor the slot count throughout offline look compilation and icon replacement. Return the icon flag before losing it to cleanup. Keep required Zig library sources in packaged builds.
+
 - The camera API retains its in-memory undo records. WBI reports handle short writes and interruptions, and portrait resource updates report close errors before the final remount.
 - Honor the configured slot count when updating icons. Detect pending SSH jobs under current and legacy settings keys and bound the Wi-Fi listener retry timeout.
 

@@ -176,9 +176,9 @@ def compose(current,records,args):
         composition.apply('fixed-look-source',{'cpapp-b.bin':cp},replaces=('looks-and-native-sound',))
         target.update(composition.current)
         device_layout.structural(target['appFw.so'],target['cpapp-b.bin'])
-    if features['fixed_looks'] and (resident or features['custom_slots']>6):
-        # Preserve existing4.11 code/state. The six-slot migration below owns
-        # a different predecessor and must never clear this resident source.
+    if features['fixed_looks']:
+        # Even the six-slot public profile needs the CP photo writers, MPR
+        # reader and AP labels. Only extended profiles enlarge PP defaults.
         for path,raw in files.items():
             if path.startswith('/share/app/image_'):target['images/'+Path(path).name]=raw
         documents={row['slot']:dict(row['document'],name=row['name'])for row in selected if existing_extended or row['slot']>6}
@@ -200,10 +200,6 @@ def compose(current,records,args):
         fixed_storage=dict(slots=identity['slots'],image_bytes=identity['fixed_bank_bytes'],
             CP=identity['CP_provision'],code_bytes=code_bytes,camera_io=False)
         device_layout.structural(target['appFw.so'],target['cpapp-b.bin'])
-    if features['fixed_looks'] and fixed_storage is None:
-        bank=fixedbank.parse(fixedbank.extract_cp(target['cpapp-b.bin']))
-        fixed_storage=dict(slots=bank['count'],image_bytes=bank['bytes'],
-            code_bytes=fixedbankcode.inspect(target['cpapp-b.bin'])['program_copy_bytes'],camera_io=False)
     removal=None
     if resident and not features['precapture']:
         changes,removal=firmwareprecapture.remove(target)
