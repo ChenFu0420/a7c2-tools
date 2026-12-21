@@ -125,4 +125,6 @@ def test_command_line_build_resolves_default_looks_without_pythonpath(tmp_path):
                           capture_output=True,text=True,encoding='utf-8')
     assert result.returncode==0,result.stderr
     request=json.loads(result.stdout)
+    from desktopapp import VERSION
+    assert request["update_version"] == VERSION
     assert request['preset_pack']=='default-six-v1' and request['histogram_level'] is True

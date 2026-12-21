@@ -87,7 +87,6 @@ def _connection(tmp_path, files):
 
 @pytest.mark.parametrize('code,files,pattern', [
     (-19, {}, 'code=-19'),
-    (127 << 8, {'a7c2.api.stdout': b''}, 'exit=127'),
     (256, {'a7c2.api.stdout': b'', 'a7c2.api.stderr': b'exec error'}, 'exec error'),
     (0, {'a7c2.api.stdout': b'not-json', 'a7c2.api.stderr': b'truncated'}, 'truncated'),
 ])
@@ -96,6 +95,25 @@ def test_usbapi_collect_reports_diagnostics_and_preserves_state_on_failure(tmp_p
     with pytest.raises(RuntimeError, match=pattern):
         conn._collect(struct.pack('<q', code))
     # Never delete camera state when an invocation outcome is incomplete/failed.
+    assert conn.camera.link.deleted == []
+
+
+def test_usbapi_collect_reports_exit_for_unstarted_api(tmp_path):
+    raw = struct.pack('<q', 127 << 8)
+    conn = _connection(tmp_path, {'a7c2.api.result': raw, 'a7c2.api.stdout': b''})
+    with pytest.raises(usbapi.ApiNotStarted, match='exit=127'):
+        conn._collect(raw)
+    assert 'a7c2.api.result' in conn.camera.link.deleted
+
+
+def test_usbapi_does_not_clear_staging_that_appears_during_archiving(tmp_path, monkeypatch):
+    raw = bytes(8)
+    conn = _connection(tmp_path, {'a7c2.api.result': raw, 'a7c2.api.stdout': b'{"state":"idle"}'})
+    def stage_next(*args):
+        conn.camera.link.files['a7c2.api.result.new'] = b''
+    monkeypatch.setattr(usbapi, 'write_json', stage_next)
+    with pytest.raises(RuntimeError, match='保留现场'):
+        conn._collect(raw)
     assert conn.camera.link.deleted == []
 
 
@@ -2165,7 +2183,7 @@ def test_firmware_updater_and_space_and_cli_hardening(tmp_path):
     # The firmware CLI uses the same default version as the desktop builder.
     build_src = (ROOT / 'dev/firmware/build.py').read_text(encoding='utf-8')
     assert "default='3.01'" not in build_src and 'default=VERSION' in build_src
-    assert VERSION == '3.11'
+    assert VERSION == '3.20'
 
 
 def test_pass7_zero_endpoint_edit_gamma_rejected_in_python_and_c(tmp_path):
@@ -2988,7 +3006,7 @@ def test_pass10_sound_v2_to_v3_upgrade_and_factory_layout_completeness(tmp_path)
 
     for at, old, _ in boot_sound.expected_windows() + list(targeted_sound.EXTRA):
         assert covered(ap_rows, at, len(old)), f'Missing AP sound window {hex(at)}'
-    for at, old, _ in voicelock.WINDOWS + voicelock.MENU_WINDOWS:
+    for at, old, _ in voicelock.WINDOWS + voicelock.WB_PRESET_WINDOWS:
         assert covered(ap_rows, at, len(old)), f'Missing AP voicelock window {hex(at)}'
     for portrait, _, delta, _ in portraitlayout.PAIRS:
         assert covered(ap_rows, portrait + delta, 4), f'Missing AP portraitlayout window {hex(portrait + delta)}'
@@ -3150,8 +3168,12 @@ static const unsigned char sound_mechanical[] = {{0,0}};
             for args, payload in ((command, b''), ([str(binary), 'look', '1', 'Test'], bytes(1324))):
                 denied = subprocess.run(args, input=payload, env=dict(env, A7C2_TEST_PGID_DENIED='1'),
                                         capture_output=True, timeout=5)
-                assert (denied.returncode, denied.stdout.strip()) == (
-                    1, b'{"state":"failed","error":"transaction-process-group"}')
+                assert denied.returncode == 1
+                assert json.loads(denied.stdout.decode('utf-8')) == {
+                    'state': 'failed',
+                    'error': 'transaction-process-group',
+                    'write_attempted': False,
+                }
             assert (cam / 'usr/lib/appFw.so').read_bytes() == ap
             assert (cam / 'cp/cpapp-b.bin').read_bytes() == bytes(64)
             assert not list((cam / 'setting').iterdir())
@@ -3193,7 +3215,8 @@ static const unsigned char sound_mechanical[] = {{0,0}};
         assert json.loads(task.stdout) == dict(state='pending_reload', operation='sound')
         another_sound = [str(binary), 'sound', 'electronic', 'off']
         denied = subprocess.run(another_sound, env=env, capture_output=True, timeout=5)
-        assert denied.returncode == 1 and json.loads(denied.stdout) == dict(state='failed', error='pending-reload')
+        assert denied.returncode == 1 and json.loads(denied.stdout) == dict(
+            state='failed', error='pending-reload', write_attempted=False)
         (cam / 'proc/sys/kernel/random/boot_id').write_text('00000000-0000-0000-0000-000000000003\n', encoding='ascii')
         subprocess.run(another_sound, env=env, check=True, capture_output=True, timeout=5)
 

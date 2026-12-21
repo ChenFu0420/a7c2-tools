@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The camera API retains its in-memory undo records. WBI reports handle short writes and interruptions, and portrait resource updates report close errors before the final remount.
+- Honor the configured slot count when updating icons. Detect pending SSH jobs under current and legacy settings keys and bound the Wi-Fi listener retry timeout.
+
 - The on-camera installer restores attempted windows in reverse order after a failed write, including a partially written window. It verifies the full original state after rollback.
 
 - The camera's Wi-Fi SSH daemon keeps the current listener when interface enumeration fails and retries with bounded backoff. A successful query that confirms address loss still stops the listener.

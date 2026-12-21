@@ -856,7 +856,8 @@ class Window(W.QMainWindow):
             W.QMessageBox.warning(self,'无法打开配对库','系统未能打开配对库文件夹。位置：\n'+str(folder))
 
     def look_pending_state(self):
-        prior=self.settings.get('look_direct_work')or self.settings.get('ssh_look_work')
+        ssh_work=self.settings.get('look_ssh_work')or self.settings.get('ssh_look_work')
+        prior=self.settings.get('look_direct_work')or ssh_work
         if not prior:return None
         if not isinstance(prior,str):return str(prior),dict(phase='UNREADABLE',error='保存的外观任务路径无效。')
         def read_record(path):
@@ -864,13 +865,13 @@ class Window(W.QMainWindow):
             if not isinstance(value,dict):raise ValueError('历史滤镜任务记录格式无效：'+str(path))
             return value
         try:
-            for candidate in dict.fromkeys((prior,self.settings.get('ssh_look_work'))):
-                if not candidate:continue
+            for candidate in dict.fromkeys((prior,ssh_work,self.settings.get('ssh_look_work'))):
+                if not candidate or not isinstance(candidate,str):continue
                 command=Path(candidate,'command.private.json')
                 if command.is_file():
                     state=read_record(command)
                     if state.get('phase')not in ('AWAITING_RELOAD','LOADED','COMPLETE','IDLE',
-                            'ROLLED_BACK','REJECTED','PARTIALLY_APPLIED'):
+                            'NOT_STARTED','ROLLED_BACK','REJECTED','PARTIALLY_APPLIED'):
                         return candidate,state
             job=self.settings.get('look_job_dir')
             if isinstance(job,str) and job and Path(job,'status.private.json').is_file():

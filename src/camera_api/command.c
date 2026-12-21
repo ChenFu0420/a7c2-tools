@@ -86,7 +86,8 @@ static int restore_mounts(void) {
         if(i==2){(void)sync_dir_path("/usr/share/app");(void)sync_dir_path("/usr/share/avsystemsound");(void)sync_dir_path("/usr/lib");}
         if(mount(NULL,p,NULL,MS_REMOUNT|MS_RDONLY|mount_flags[i],NULL))result=bad("mount-ro");
         else remounted[i]=0;
-    }return result;
+    }
+    return result;
 }
 static int input(unsigned char *out,size_t capacity,size_t *size) {
     *size=0;while(*size<capacity){ssize_t n=read(0,out+*size,capacity-*size);if(n<0&&errno==EINTR)continue;if(n<0)return bad("input");if(!n)return 0;*size+=n;}
@@ -236,7 +237,8 @@ static int check_file(const char *suffix,unsigned expected,const struct api_guar
         unsigned n=guards[i].size-at;if(n>sizeof(data))n=sizeof(data);
         if(transfer(fd,data,n,guards[i].offset+at,0))goto done;
         if(memcmp(data,guards[i].bytes+at,n)){bad("layout-conflict");goto done;}at+=n;
-    }result=0;
+    }
+    result=0;
 done:close(fd);return result;
 }
 static int space_for(int index,unsigned bytes,unsigned blocks,unsigned files) {
@@ -426,7 +428,9 @@ int main(int argc,char **argv) {
     int reset_sound=argc==4&&!strcmp(argv[1],"sound")&&!strcmp(argv[3],"reset");
     int is_look=argc==4&&!strcmp(argv[1],"look"),selection=0,custom=0,enabled=0,slot=0;
     size_t size=0;struct audio_row rows[AUDIO_ROWS]={{0}};
+#if API_FIXED_BANK
     unsigned char look_id[4]={0};
+#endif
     if(is_look) {
         char *end;long value=strtol(argv[2],&end,10);if(*end||value<1||value>LOOK_SLOT_COUNT||!(slot_mask&(1<<(value-1)))){bad("slot");goto answer;}slot=value;
         size_t length=strlen(argv[3]);if(!length||length>63){bad("name");goto answer;}
