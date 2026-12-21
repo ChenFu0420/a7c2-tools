@@ -6,7 +6,7 @@
 
 适用于 **Sony A7C II（ILCE-7CM2）** 的桌面工具：生成卡刷固件，配置 FL2／FL3、自定义创意外观、机械／电子快门声音和竖屏显示。
 
-[下载最新版](https://github.com/QAQLeonard/a7c2-tools/releases/latest) · [更新日志](docs/zh-CN/changelog.md) · [索尼云创](https://sony.leonardsaikou.top)
+[下载桌面版 3.20](https://github.com/QAQLeonard/a7c2-tools/releases/tag/v3.20) · [更新日志](docs/zh-CN/changelog.md) · [索尼云创网站](https://sony.leonardsaikou.top/) · [索尼云创 GitHub 仓库](https://github.com/QAQLeonard/sony-imaging-cloud) · [Android / iOS 下载](https://github.com/QAQLeonard/sony-imaging-cloud/releases/latest)
 
 > [!WARNING]
 >
@@ -89,7 +89,7 @@
 
 | 功能 | 说明 |
 | --- | --- |
-| **安装向导** | 准备驱动、生成固件、首次授信、写入配置，再手动卡刷；Mac 省去驱动步骤。 |
+| **安装向导** | 首次进入时选择完整安装或两步升级。Windows 完整流程有四步，Mac 有三步。 |
 | **FL2／FL3** | 生成固件时选择是否加入这两款创意外观。 |
 | **自定义创意外观** | 生成固件时可选择 12／18 个自定义槽，默认 12 槽；关闭扩槽后选择六槽。可导入 `.a7look` 并设置机内名称，或把选中槽位恢复为 ST。写入页按机内 API 返回的可用槽位更新选择列表。 |
 | **外观转换** | 从 DCP 或 CUBE 离线输出配套的 `.a7look` 和 `.dcp`，不需要 Lightroom；安装包内置六款带图标 A7Look，其他外观与 DCP 从索尼云创获取。 |
@@ -133,7 +133,12 @@ Windows 固件生成使用包内工具，无需另装 WSL、Ubuntu 或 Python。
 
 ## 操作指南
 
-按软件默认的“安装向导”操作：**准备驱动 → 生成固件 → 首次授信 → 写入配置并卡刷**。Mac 从生成固件开始。
+首次进入安装向导会弹窗询问“这台相机安装过 3.0 或以上版本吗？”
+
+- **首次安装／不确定**　走完整流程。Windows 从第 1 步开始，Mac 从第 2 步开始。首次关闭弹窗也会进入完整流程。
+- **已安装过**　进入两步升级流程，生成固件后手动卡刷，参见下面的第 2 步和第 4 步。此选择只改变向导步骤，不会检查机身授信状态。
+
+可以在向导顶部重新选择。请使用自己生成的更新文件。若相机拒绝更新，先核对机型、固件来源及授信状态。
 
 ### 第 1 步：安装驱动（Windows）
 
@@ -239,9 +244,9 @@ Windows 固件生成使用包内工具，无需另装 WSL、Ubuntu 或 Python。
 ### 第 2 步：生成固件
 
 1. 在“生成固件”选择自行取得的官方 **ILCE-7CM2 2.01 `BODYDATA.DAT`**。
-2. 选择 FL2／FL3、外观、声音、竖屏显示等功能。LUT 槽位可选 12／18，默认 12。外观可使用默认六款或自选 `.a7look`；声音可用默认素材或自己的音频。
+2. 选择 FL2／FL3、外观、声音、竖屏显示等功能。自定义外观可选 6、12 或 18 槽，默认 12 槽。外观可使用默认六款或自选 `.a7look`；声音可用默认素材或自己的音频。
 3. 选择保存位置，可直接选择 SD 卡根目录。成功后得到 `BODYDATA.DAT`；同名构建文件会覆盖，目录内无关文件保留。
-4. 将存有该文件的 SD 卡安全弹出并装入相机，继续下面的授信和配置。
+4. 安全弹出 SD 卡并装入相机。首次安装继续第 3 步，已安装过的升级流程直接看第 4 步。
 
 ### 第 3 步：首次授信与刷前配置
 
@@ -267,6 +272,8 @@ Windows 固件生成使用包内工具，无需另装 WSL、Ubuntu 或 Python。
 在“生成固件”选择是否加入 FL2／FL3，再按安装向导写入配置并卡刷。
 
 ### 自定义创意外观
+
+也可从[索尼云创网站](https://sony.leonardsaikou.top/)获取外观。在已安装配套固件的机身上，用[索尼云创 App](https://github.com/QAQLeonard/sony-imaging-cloud) 可以批量分配外观、预览 1–4 字符菜单图标。图标和拍摄时保存的照片 ID 相互独立。
 
 在外观页选择目标槽位、`.a7look` 和机内名称，再应用更改；没有选择的槽位保留。支持带图标的完整 A7Look /2。保存完成后按软件提示断电重开，检查颜色、名称和图标。
 
@@ -332,7 +339,7 @@ Windows 固件生成使用包内工具，无需另装 WSL、Ubuntu 或 Python。
 
 ## 更新记录
 
-版本变化见[更新日志](docs/zh-CN/changelog.md)，历史发布说明见 [Releases](https://github.com/QAQLeonard/a7c2-tools/releases)。安装包仅在[最新版](https://github.com/QAQLeonard/a7c2-tools/releases/latest)提供。
+版本变化见[更新日志](docs/zh-CN/changelog.md)，历史发布说明见 [Releases](https://github.com/QAQLeonard/a7c2-tools/releases)。推荐从[最新版](https://github.com/QAQLeonard/a7c2-tools/releases/latest)下载。
 
 ## 来源与许可
 

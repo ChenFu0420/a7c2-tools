@@ -1,5 +1,11 @@
 # 开发说明
 
+## 3.20 发行构建 · 2026-12-21
+
+[v3.20](https://github.com/QAQLeonard/a7c2-tools/tree/v3.20) 对应公共源码及 Windows 安装向导。Mac 使用[独立的原生构建提交](https://github.com/QAQLeonard/a7c2-tools/tree/d86e8c618a69529b0972fce237adee57c85ad1c7)，详见[构建记录](https://github.com/QAQLeonard/a7c2-tools/actions/runs/50776967809)。Mac 源码移除了 Windows 驱动相关入口、模块和资源。两个安装包都支持首次安装与两步升级。
+
+运行外观槽位测试前，请按原生构建流程准备六款预设。测试从 `desktop-assets/presets/default-six-v1/` 读取文件，这些发行资源由打包流程提供，Git 检出不含它们。离线回归覆盖安装向导、固件源选择及扩展槽写入。实体机身的冷启动、拍摄和回放需独立验收。
+
 ## 3.20 · 照片短名称与扩槽写入
 
 用原厂 2.01 生成时，按照片帧头保存的外观编号，从启动时载入的固定色彩数据中读取一至四位大写字母或数字 ID。JPEG 与 RAW 路径使用同一拍摄帧。待生效的配方更改要到下次冷启动才载入。此路径只适用于固定载入模式。将来若支持运行中替换色彩数据，必须为每张照片独立保存 ID。已有驻留版仍使用其逐帧绑定路径。
@@ -612,7 +618,7 @@ python dev/ssh/camera.py --ip CAMERA --host-public host-public.json --workspace 
 原厂指令测试由 `A7C2_FIRMWARE_ROOT` 指向私有官方来源。映像、主机私钥、构建
 固件均为本地资料，不进入源码包或诊断分享包。
 
-本机开发测试统一使用 `E:/CodexData`，设置本进程 TEMP／TMP 和两类 Zig 缓存。
+请使用独立的本地测试目录，设置当前进程的 TEMP／TMP 和两类 Zig 缓存。
 Guest 控制通道需要 Unix socket，可用存放在 E 盘的 ext4 映像提供，不把测试
 数据重新写回 C／D 盘。
 

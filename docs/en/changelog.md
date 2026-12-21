@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 3.20 · 2026-12-21
+
+- Choose a full installation or a two-step SD card update when opening the guide. The Mac distribution omits Windows driver setup, modules and utilities.
+- Fixed the startup clear range for extended slots and the checks and status reports for icon writes to slots 7–18. The optional histogram and level overlay defaults to off.
+- Find looks on the [Sony Imaging Cloud website](https://sony.leonardsaikou.top/) and the companion apps in the [mobile repository](https://github.com/QAQLeonard/sony-imaging-cloud).
 
 - Public 3.20 builds with 6, 12 or 18 custom slots now carry the photo's short look ID into playback without the pre-capture controller. Preserve stock display for native looks and photos without a saved ID.
 - Honor the slot count throughout offline look compilation and icon replacement. Return the icon flag before losing it to cleanup. Keep required Zig library sources in packaged builds.

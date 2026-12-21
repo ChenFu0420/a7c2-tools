@@ -1,5 +1,11 @@
 # Development guide
 
+## 3.20 release builds · 2026-12-21
+
+The [v3.20 tree](https://github.com/QAQLeonard/a7c2-tools/tree/v3.20) includes the shared source and Windows installation guide. The [Mac source](https://github.com/QAQLeonard/a7c2-tools/tree/d86e8c618a69529b0972fce237adee57c85ad1c7) omits Windows driver screens, modules and resources. See the [native build run](https://github.com/QAQLeonard/a7c2-tools/actions/runs/50776967809). Both packages include the first-install and two-step update paths.
+
+Prepare the six bundled presets through the native packaging workflow before running the slot tests. They read distribution files from `desktop-assets/presets/default-six-v1/` outside the Git checkout's tracked files. Offline tests cover the guide, firmware source picker and extended slot writes. Physical startup, capture and playback need separate verification.
+
 ## 3.20 · Photo labels and extended slot writes
 
 For stock 2.01 input, bind the style from the photo's frame header to the fixed color image loaded at startup. Its ID is one to four uppercase letters or digits. The JPEG and RAW writers use the same captured style. A pending edit affects the next cold load. Keep this path exclusive to the cold-load profile. A future runtime bank replacement would need immutable per-frame ID storage. The existing resident profile keeps its own per-frame binding.
@@ -864,7 +870,7 @@ The optional native-instruction test uses private official inputs through
 `A7C2_FIRMWARE_ROOT`. Shared images, host private keys and built firmware are
 local artifacts and must never enter source packages or diagnostic exports.
 
-Build/development tests use `E:/CodexData` on the owner's host, with TEMP/TMP and
+Build and development tests use a local working directory, with TEMP/TMP and
 both Zig caches redirected there. The guest needs Unix sockets; an ext4 image
 stored on E can provide these without moving test data back to C/D.
 

@@ -6,7 +6,7 @@
 
 A desktop tool for the **Sony A7C II (ILCE-7CM2)**: build card-update firmware and configure FL2/FL3, custom Creative Looks, mechanical/electronic shutter audio and Vertical Display.
 
-[Download latest](https://github.com/QAQLeonard/a7c2-tools/releases/latest) · [Changelog](docs/en/changelog.md) · [Sony Imaging Cloud](https://sony.leonardsaikou.top)
+[Download 3.20](https://github.com/QAQLeonard/a7c2-tools/releases/tag/v3.20) · [Changelog](docs/en/changelog.md) · [Sony Imaging Cloud website](https://sony.leonardsaikou.top/) · [Mobile app repository](https://github.com/QAQLeonard/sony-imaging-cloud) · [Android / iOS downloads](https://github.com/QAQLeonard/sony-imaging-cloud/releases/latest)
 
 > [!WARNING]
 >
@@ -91,7 +91,7 @@ The interface is in Simplified Chinese. Button names below are given in Chinese 
 
 | Feature | Description |
 | --- | --- |
-| **Installation guide** | Prepare drivers, generate firmware, install trust and write settings, then update from the SD card. macOS skips driver installation. |
+| **Installation guide** | Choose full installation or a two-step update on first entry. Full installation has four steps on Windows and three on Mac. |
 | **FL2 / FL3** | Choose whether to include these two Creative Looks when generating firmware. |
 | **Custom Creative Looks** | Choose 12 or 18 custom slots when generating firmware, with 12 selected by default. Turning off additional slots selects six. Import `.a7look` files with your own names, or reset selected slots to ST. The write page reads available slots from the installed camera API. |
 | **Look conversion** | Produces paired `.a7look` and `.dcp` files offline, without Lightroom. Packages include six icon-bearing A7Look files; get other looks and DCPs from Sony Imaging Cloud. |
@@ -135,7 +135,12 @@ Camera: **ILCE-7CM2 on firmware 2.01**. No other model or firmware version is su
 
 ## Step-by-step guide
 
-Follow the default installation guide: **prepare drivers → generate firmware → First Trust → write settings and update from the SD card**. macOS starts with firmware generation.
+The guide first asks whether this camera has had version 3.0 or later installed.
+
+- **First installation / Unsure** opens the full guide. Start at step 1 on Windows or step 2 on Mac. Closing the initial dialog also opens the full guide.
+- **Previously installed** opens a two-step update. Generate the firmware and then update manually from the card. See steps 2 and 4 below. This choice only controls which pages appear. It does not check the trust settings on the camera.
+
+You can change the selection at the top of the guide. Use an update file you generated yourself. If the camera rejects it, check the model, firmware source and trust settings before proceeding.
 
 ### Step 1: Install the drivers (Windows)
 
@@ -241,9 +246,9 @@ On the app's **高级设置 (Advanced settings)** page, the **用 Zadig 手动�
 ### Step 2: Generate firmware
 
 1. In **生成固件 (Generate firmware)**, select the official **ILCE-7CM2 2.01 `BODYDATA.DAT`** obtained from Sony.
-2. Select FL2/FL3, looks, sound, Vertical Display and other desired features. Choose 12 or 18 LUT slots, with 12 selected by default. Use the default six looks or your own `.a7look` files; sound can use the default material or your own audio.
+2. Select FL2/FL3, looks, sound, Vertical Display and other desired features. Choose 6, 12 or 18 custom slots. The default is 12. Use the default six looks or your own `.a7look` files; sound can use the default material or your own audio.
 3. Choose the save folder; the SD card root is supported. A successful build produces `BODYDATA.DAT`. Existing build files with the same name are replaced; unrelated files stay untouched.
-4. Safely eject the SD card containing that file, put it in the camera, and continue with trust and settings below.
+4. Safely eject the SD card and insert it in the camera. Continue with step 3 on first installation or go to step 4 for an update.
 
 ### Step 3: First Trust and pre-flash settings
 
@@ -269,6 +274,8 @@ The six default looks are:
 Choose whether to include FL2/FL3 in **生成固件 (Generate firmware)**, then write settings and update from the card using the installation guide.
 
 ### Custom Creative Looks
+
+Browse looks on the [Sony Imaging Cloud website](https://sony.leonardsaikou.top/). With compatible firmware installed, the [Sony Imaging Cloud app](https://github.com/QAQLeonard/sony-imaging-cloud) can assign multiple looks and preview menu icons of one to four characters. Editing an icon leaves the photo ID intact.
 
 Select target slots, `.a7look` files and camera names on the looks page, then apply the changes. Unselected slots stay unchanged. Full icon-bearing A7Look /2 files are supported. After saving, follow the cold-reload instructions and check colors, names and icons.
 
@@ -334,7 +341,7 @@ Offline tests (no camera access): `python -m pytest dev/desktop -q`. Architectur
 
 ## Release history
 
-Read the [changelog](docs/en/changelog.md) for version changes and [Releases](https://github.com/QAQLeonard/a7c2-tools/releases) for historical notes. Installers are provided only with the [latest release](https://github.com/QAQLeonard/a7c2-tools/releases/latest).
+Read the [changelog](docs/en/changelog.md) for version changes and [Releases](https://github.com/QAQLeonard/a7c2-tools/releases) for historical notes. Download the installers from the [latest release](https://github.com/QAQLeonard/a7c2-tools/releases/latest).
 
 ## Credits and licenses
 
