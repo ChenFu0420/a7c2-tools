@@ -77,6 +77,18 @@ static ssize_t a7c2_pwrite(int fd, const void *data, size_t size, off_t at) {
     static int matching_writes;
     const char *fail_at = getenv("A7C2_FAIL_SECOND_WRITE_AT");
     a7c2_trace('W', fd, (long long)at, size);
+    static int interrupted, short_fd = -1;
+    const char *short_at = getenv("A7C2_SHORT_WRITE_AT");
+    if (short_fd == fd) {
+        short_fd = -1;
+        errno = EIO;
+        return -1;
+    }
+    if (short_at && !interrupted && at == strtoll(short_at, NULL, 10) && size > 1) {
+        interrupted = 1;
+        short_fd = fd;
+        return pwrite(fd, data, 1, at);
+    }
     if (fail_at && at == strtoll(fail_at, NULL, 10) && ++matching_writes == 2) {
         errno = EIO;
         return -1;
@@ -443,3 +455,20 @@ def test_target_writes_follow_ram_snapshots_and_keep_title_order(flush_api, tmp_
     first, last = cp_events.index(('W', FIXED_ROOT)), len(cp_events) - 1 - cp_events[::-1].index(('W', FIXED_ROOT))
     assert cp_events[first + 1] == ('F', 0) and cp_events[last + 1] == ('F', 0)
     assert all(at != FIXED_ROOT for kind, at in cp_events[first + 2:last] if kind == 'W')
+
+
+@pytest.mark.parametrize('offset', [24, 32, 40, 44])
+def test_partial_sound_write_restores_attempted_rows_from_ram(flush_api, tmp_path, offset):
+    camera, run, _, _ = flush_api
+    cam = camera(tmp_path / 'cam')
+    before = digests(cam)
+    code, body, _ = run(cam, ['sound', 'mechanical', 'on'],
+                        A7C2_SHORT_WRITE_AT=str(offset), A7C2_TRACE='1')
+    assert code == 1 and body['write_attempted'] and body['rollback_complete']
+    assert digests(cam) == before
+    inode = (cam / 'cp/cpapp-b.bin').stat().st_ino
+    writes = [at for op, ino, at, size in run.trace if op == 'W' and ino == inode]
+    assert offset + 1 in writes
+    assert writes.count(offset) == 2
+    assert not list((cam / 'setting').glob('a7c2-api.undo.*'))
+    assert not (cam / 'tmp_wbshd/a7c2-resource-update.lock').exists()

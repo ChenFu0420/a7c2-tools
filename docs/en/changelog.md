@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The on-camera installer restores attempted windows in reverse order after a failed write, including a partially written window. It verifies the full original state after rollback.
+
+- The camera's Wi-Fi SSH daemon keeps the current listener when interface enumeration fails and retries with bounded backoff. A successful query that confirms address loss still stops the listener.
+
+- The USB camera API now writes and syncs its exit receipt before publishing the filename the desktop polls. An interrupted receipt stays staged for review.
+
 - Fix firmware builds that failed at the final publishing step when a portrait or menu-icon resource was added, because a local variable replaced the selected output folder. `dev/firmware/build.py` also finds its bundled modules again when the default looks are selected.
 
 ## 3.20 release preparation (2026-12-11)
