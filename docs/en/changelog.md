@@ -1,5 +1,9 @@
 # Changelog
 
+## Local development · macOS builds on external drives (2026-12-22)
+
+- Fix signed firmware builds that failed with a missing `._firmware-public.pem` while clearing intermediates on an external exFAT/FAT drive. macOS removes these companion files together with their main file, so cleanup now accepts their absence. Any other missing intermediate still stops publication. The updated regression simulates that filesystem behavior; a packaged Mac build on a real external drive is not yet confirmed.
+
 ## 3.20 · 2026-12-21
 
 - Choose a full installation or a two-step SD card update when opening the guide. The Mac distribution omits Windows driver setup, modules and utilities.

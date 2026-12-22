@@ -93,7 +93,8 @@ def finish_output(out, report, job, *, destination, inputs=()):
             write_json(records/'signature.private.json',published['signature_validation'])
         for target in out.iterdir():
             if target in (candidate,out/'build.private.json'):continue
-            if target.is_symlink() or not target.is_dir():target.unlink()
+            # macOS removes a file's ._ companion together with the file on exFAT/FAT volumes.
+            if target.is_symlink() or not target.is_dir():target.unlink(missing_ok=target.name.startswith('._'))
             else:shutil.rmtree(target,onerror=_cleanup_output_error)
         published['intermediate_files_removed']=True
     else:
